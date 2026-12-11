@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sonidos de alertas de Kick</title>
+<meta name="claude:search" content="Probador de sonidos para las alertas de un stream de Kick. Cada evento (seguidor, sub, regalo, KICKs, puntos, primer mensaje, inicio del live) tiene tres sonidos sintetizados para escuchar y elegir. Se ve como una mesa de pads negra con verde flúor y fucsia. Al final se copia la elección.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reggae+One&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: juguetona y nocturna, como la casita de Zetamel; pocas palabras, todo se toca.
+   IDEA: una mesa de pads de sampler: cada evento de Kick es una fila con tres pads para tocar.
+   PICTURE: la grilla de pads es la imagen; el pad que suena se ilumina como un LED.
+   COLOUR and TYPE: negro, verde Kick #53fc18 para lo elegido, fucsia #ff2bd6 para lo que suena; Reggae One + Gaegu.
+   LAYOUT: título y volumen arriba, filas de eventos, barra fija abajo con lo elegido y Copiar. */
+:root{color-scheme:dark;--bg:#07060a;--panel:#121018;--pad:#1b1724;--line:#2c2638;--ink:#efeaf7;--mute:#a49cb6;--k:#53fc18;--f:#ff2bd6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Gaegu,system-ui,sans-serif;overflow-x:clip;padding-bottom:110px}
+.band{padding:clamp(22px,4vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font:400 clamp(30px,5vw,46px)/1.05 'Reggae One',sans-serif;margin:0 0 10px;text-wrap:balance}
+h2{font:400 22px/1.1 'Reggae One',sans-serif;margin:0 0 4px}
+p{margin:0;max-width:68ch}.sub{color:var(--mute);font-size:19px}
+.vol{display:flex;align-items:center;gap:14px;margin-top:18px;flex-wrap:wrap;font-size:19px}
+.vol input{flex:1;max-width:340px;accent-color:var(--k);height:44px}
+.ev{display:grid;grid-template-columns:minmax(0,15rem) minmax(0,1fr);gap:16px;padding:18px 0;border-top:1px solid var(--line)}
+.ev .q{color:var(--mute);font-size:17px}
+.pads{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.pad{position:relative;background:var(--pad);border:2px solid var(--line);border-radius:16px;padding:12px 14px 12px;display:flex;flex-direction:column;gap:8px}
+.pad.sel{border-color:var(--k);box-shadow:0 0 0 1px var(--k),0 0 22px #53fc1840}
+.play{all:unset;cursor:pointer;display:flex;gap:12px;align-items:center;min-height:52px;border-radius:12px}
+.play:focus-visible,.pick:focus-visible,.btn:focus-visible{outline:3px solid var(--f);outline-offset:3px}
+.led{flex:none;width:44px;height:44px;border-radius:12px;background:#2a2335;display:grid;place-items:center;font:400 20px 'Reggae One',sans-serif;color:var(--ink);transition:background .15s,box-shadow .15s}
+.pad.on .led{background:var(--f);color:#000;box-shadow:0 0 18px var(--f)}
+.play b{display:block;font-size:19px;line-height:1.1}.play small{display:block;color:var(--mute);font-size:16px;line-height:1.2}
+.tag{position:absolute;top:-10px;right:12px;background:#000;border:1px solid var(--mute);color:var(--mute);font-size:14px;padding:0 8px;border-radius:99px}
+.pick{all:unset;cursor:pointer;text-align:center;font-size:17px;padding:8px;border-radius:10px;border:1px dashed var(--line);color:var(--mute);min-height:28px}
+.pad.sel .pick{border:1px solid var(--k);color:#000;background:var(--k)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#000d;backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:12px max(5vw,16px);display:flex;gap:14px;align-items:center;flex-wrap:wrap;z-index:5}
+.bar .t{flex:1;font-size:18px;color:var(--mute)}.bar .t b{color:var(--k)}
+.btn{font:400 17px 'Reggae One',sans-serif;background:var(--k);color:#000;border:0;border-radius:12px;padding:10px 18px;min-height:44px;cursor:pointer}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.nota{margin-top:26px;color:var(--mute);font-size:17px}
+@media(max-width:760px){.ev{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.pads{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.led{transition:none}}
+</style></head><body>
+<div class="band">
+  <h1>Sonidos de alertas · Kick</h1>
+  <p class="sub">Tocá cada pad para escucharlo y marcá el que te guste en cada evento. Los sonidos con la etiqueta “hoy” son los que ya usa la casita.</p>
+  <div class="vol"><label for="v">Volumen de prueba</label><input id="v" type="range" min="0" max="100" value="60"><span id="vn">60 %</span></div>
+  <div id="lista"></div>
+  <p class="nota">Son sonidos sintetizados en el navegador, como los de la casita, así que no tienen derechos de autor. Cuando elijas, tocá “Copiar elección” y pegámelo en el chat.</p>
+</div>
+<div class="bar"><div class="t" id="cuenta"></div><button class="btn g" id="todo">▶ escuchar mis elegidos</button><button class="btn" id="copiar">Copiar elección</button></div>
+<script>
+{
+const EV=[
+ {id:'seguidor',n:'Seguidor',q:'Cartel de madera “gracias por seguirme”',o:[['toc','Toc toc','golpes en la puerta de madera',1],['ding','Ding-dong','timbre de casa, cálido'],['cristal','Campanita','cristal brillante, corto']]},
+ {id:'sub',n:'Sub nueva',q:'Platillo + cartel “te abdujo”',o:[['platillo','Platillo','zumbido del ovni que baja',1],['brujeria','Brujería','drone oscuro, coro raro y campanas',1],['arp','Arpegio flúor','notas techno que suben con eco']]},
+ {id:'resub',n:'Re-sub',q:'Hoy igual que una sub nueva',o:[['platillo','Igual que la sub','mismo platillo, sin diferencia',1],['meses','Platillo + bips','un bip por cada mes (acá, 3)'],['nivel','Subir de nivel','acorde que sube, de logro']]},
+ {id:'regalo',n:'Quien regala subs',q:'Nuevo: agradecerle a quien paga',o:[['guau','Guau de Copito','dos ladridos sintetizados'],['cofre','Cofre que se abre','barrido y brillitos'],['chaching','Cha-ching','caja de monedas metálica']]},
+ {id:'lluvia',n:'Lluvia de subs',q:'Muchas subs regaladas juntas',o:[['flota','Flota de platillos','varios ovnis a la vez'],['campanitas','Lluvia de campanitas','muchas campanas al azar'],['alarma','Alarma de invasión','sirena con bajo profundo']]},
+ {id:'kicks',n:'KICKs',q:'Nuevo: hoy no tiene alerta',o:[['monedas','Monedas','bips de monedas de juego'],['chaching','Cha-ching','caja registradora'],['gema','Gema','brillo de cristal que crece']]},
+ {id:'puntos',n:'Canje de puntos',q:'Nuevo: cuando alguien usa sus puntos',o:[['codigo','Código','pitidos de datos, muy Zetamel'],['pop','Pop','burbuja que explota'],['silbato','Silbato','silbido corto']]},
+ {id:'primero',n:'Primer mensaje',q:'Nuevo: alguien escribe por primera vez',o:[['pip','Pip suave','notificación chiquita'],['guau1','Un guau','Copito saluda'],['nada','Sin sonido','solo algo visual, para no saturar']]},
+ {id:'inicio',n:'Empieza el live',q:'Nuevo: se abre la casita',o:[['puerta','Puerta y luces','chirrido, golpe y zumbido de luz'],['intro','Intro de sinte','acorde que se abre despacio'],['nada','Sin sonido','arranca en silencio']]}
+];
+const $=i=>document.getElementById(i);let S={};try{S=JSON.parse(localStorage.getItem('zm-alertas-son')||'{}')}catch(e){S={}}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$('lista').innerHTML=EV.map(e=>`<section class="ev"><div><h2>${esc(e.n)}</h2><p class="q">${esc(e.q)}</p></div><div class="pads">${e.o.map((o,i)=>`<div class="pad" id="p-${e.id}-${i}">${o[3]?'<span class="tag">hoy</span>':''}<button class="play" data-e="${e.id}" data-i="${i}"><span class="led">${'ABC'[i]}</span><span><b>${esc(o[1])}</b><small>${esc(o[2])}</small></span></button><button class="pick" data-e="${e.id}" data-i="${i}" aria-pressed="false">elijo este</button></div>`).join('')}</div></section>`).join('');
+function pinta(){EV.forEach(e=>e.o.forEach((o,i)=>{const p=$('p-'+e.id+'-'+i),s=S[e.id]===i;p.classList.toggle('sel',s);const b=p.querySelector('.pick');b.textContent=s?'✓ elegido':'elijo este';b.setAttribute('aria-pressed',s)}));const n=EV.filter(e=>S[e.id]!=null).length;$('cuenta').innerHTML=`Elegiste <b>${n}</b> de ${EV.length}`}
+pinta();
+// ---------- audio ----------
+let C=null,M=null;const V=()=>$('v').value/100;
+function ac(){if(!C){C=new (window.AudioContext||window.webkitAudioContext)();const cp=C.createDynamicsCompressor();M=C.createGain();M.connect(cp);cp.connect(C.destination)}if(C.state==='suspended')C.resume();M.gain.value=V();return C}
+$('v').oninput=()=>{$('vn').textContent=$('v').value+' %';if(M)M.gain.value=V()};
+const env=(g,t,a,d,v)=>{g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+d)};
+function osc(f,type,t,d,v,opt={}){const o=C.createOscillator(),g=C.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(opt.to)o.frequency.exponentialRampToValueAtTime(opt.to,t+(opt.tt||d));env(g,t,opt.a||.005,d,v);let n=o;if(opt.lp){const l=C.createBiquadFilter();l.type='lowpass';l.frequency.value=opt.lp;o.connect(l);n=l}if(opt.lfo){const l=C.createOscillator(),lg=C.createGain();l.frequency.value=opt.lfo[0];lg.gain.value=opt.lfo[1];l.connect(lg);lg.connect(o.frequency);l.start(t);l.stop(t+d+.1)}n.connect(g);g.connect(opt.dest||M);o.start(t);o.stop(t+(opt.a||.005)+d+.05);return o}
+function ruido(t,d,v,type,f,q,to){const b=C.createBuffer(1,Math.ceil(C.sampleRate*(d+.1)),C.sampleRate),x=b.getChannelData(0);for(let i=0;i<x.length;i++)x[i]=Math.random()*2-1;const s=C.createBufferSource();s.buffer=b;const fl=C.createBiquadFilter();fl.type=type;fl.frequency.setValueAtTime(f,t);if(to)fl.frequency.exponentialRampToValueAtTime(to,t+d);fl.Q.value=q;const g=C.createGain();env(g,t,.004,d,v);s.connect(fl);fl.connect(g);g.connect(M);s.start(t);s.stop(t+d+.1)}
+function campana(f,t,v,d=1.2){const c=C.createOscillator(),m=C.createOscillator(),mg=C.createGain(),g=C.createGain();c.frequency.value=f;m.frequency.value=f*2.76;mg.gain.value=f*1.6;m.connect(mg);mg.connect(c.frequency);env(g,t,.003,d,v);c.connect(g);g.connect(M);c.start(t);m.start(t);c.stop(t+d+.1);m.stop(t+d+.1)}
+function eco(){const d=C.createDelay(),fb=C.createGain(),w=C.createGain(),i=C.createGain();d.delayTime.value=.18;fb.gain.value=.35;w.gain.value=.5;i.connect(d);d.connect(fb);fb.connect(d);d.connect(w);w.connect(M);i.connect(M);return i}
+const toc=t=>{ruido(t,.07,.9,'bandpass',900,6);osc(170,'sine',t,.09,.5)};
+const ladra=t=>{osc(520,'sawtooth',t,.13,.35,{to:260,lp:1400});ruido(t,.1,.35,'bandpass',1100,3)};
+const platillo=(t,f=220,d=1.8)=>{osc(f,'sawtooth',t,d,.16,{a:.35,lp:1300,lfo:[7,f*.14]});osc(f*1.5,'sine',t+.2,d-.3,.1,{a:.3,to:f*5,tt:d})};
+const SON={
+ toc:t=>{toc(t);toc(t+.2);toc(t+.6);toc(t+.8)},
+ ding:t=>{[[659,0],[523,.45]].forEach(([f,d])=>{osc(f,'sine',t+d,1.3,.35);osc(f*2,'sine',t+d,.6,.08)})},
+ cristal:t=>{campana(1568,t,.25,1.4);campana(2093,t+.12,.2,1.6)},
+ platillo:t=>platillo(t),
+ brujeria:t=>{const l=C.createBiquadFilter();l.type='lowpass';l.Q.value=8;l.frequency.setValueAtTime(180,t);l.frequency.linearRampToValueAtTime(1100,t+1.6);l.frequency.linearRampToValueAtTime(160,t+3.4);const g=C.createGain();env(g,t,.6,2.8,.22);l.connect(g);g.connect(M);[55,55.6,82.4].forEach(f=>{const o=C.createOscillator();o.type='sawtooth';o.frequency.value=f;o.connect(l);o.start(t);o.stop(t+3.6)});[220,261.6,311.1,369.9].forEach((f,i)=>osc(f,'triangle',t+.3+i*.25,2.2,.05,{a:.8,lfo:[5,f*.018]}));[.7,1.4,2].forEach(d=>campana(600+Math.random()*700,t+d,.06));osc(1400,'sine',t+2.4,1,.1,{to:60})},
+ arp:t=>{const e=eco();[440,523,659,880,1047,1319].forEach((f,i)=>osc(f,'square',t+i*.09,.16,.07,{lp:3500,dest:e}))},
+ meses:t=>{platillo(t,220,1.2);[0,1,2].forEach(i=>osc(1250,'square',t+1.3+i*.2,.08,.08,{lp:4000}))},
+ nivel:t=>{[523,659,784,1047].forEach((f,i)=>osc(f,'triangle',t+i*.11,.3,.18));[523,659,784,1047].forEach(f=>osc(f,'triangle',t+.5,1.1,.08))},
+ guau:t=>{ladra(t);ladra(t+.28)},
+ cofre:t=>{ruido(t,.7,.3,'bandpass',300,4,3200);[1047,1319,1568,2093,2637,3136].forEach((f,i)=>campana(f,t+.55+i*.07,.08,.6))},
+ chaching:t=>{ruido(t,.05,.5,'highpass',3000,1);campana(2400,t+.02,.18,.4);campana(3200,t+.22,.2,1.2);ruido(t+.2,.4,.12,'highpass',6000,1)},
+ flota:t=>{platillo(t,200,2);platillo(t+.35,260,1.8);platillo(t+.7,330,1.6)},
+ campanitas:t=>{for(let i=0;i<18;i++)campana([1047,1175,1319,1568,1760,2093][i%6]*(Math.random()<.5?1:2),t+Math.random()*2,.07,.8)},
+ alarma:t=>{const o=osc(500,'sine',t,2.4,.18,{a:.05});for(let i=0;i<3;i++){o.frequency.linearRampToValueAtTime(900,t+i*.8+.4);o.frequency.linearRampToValueAtTime(500,t+i*.8+.8)}osc(55,'sawtooth',t,2.4,.18,{a:.1,lp:200})},
+ monedas:t=>{[0,.18,.36].forEach(d=>{osc(988,'square',t+d,.06,.08,{lp:5000});osc(1319,'square',t+d+.06,.2,.08,{lp:5000})})},
+ gema:t=>{for(let i=0;i<7;i++)osc(1760*Math.pow(1.122,i),'sine',t+i*.06,1.4,.05,{a:.3,lfo:[6,8]});campana(3520,t+.5,.08,1.2)},
+ codigo:t=>{for(let i=0;i<12;i++)osc(800+Math.random()*1800,'square',t+i*.045,.03,.06,{lp:5000})},
+ pop:t=>{osc(380,'sine',t,.1,.4,{to:980,tt:.06});ruido(t,.02,.2,'highpass',2000,1)},
+ silbato:t=>osc(1800,'sine',t,.45,.18,{a:.03,lfo:[22,60]}),
+ pip:t=>{osc(1320,'sine',t,.08,.18);osc(1760,'sine',t+.09,.12,.15)},
+ guau1:t=>ladra(t),
+ nada:()=>{},
+ puerta:t=>{const o=osc(95,'sawtooth',t,.8,.12,{a:.05,lp:900,lfo:[13,35]});ruido(t+.85,.12,.6,'lowpass',300,1);osc(60,'sine',t+.85,.25,.5);osc(120,'sawtooth',t+1.1,1.1,.06,{a:.5,lp:600})},
+ intro:t=>{[220,277,330,440].forEach((f,i)=>{[-6,6].forEach(dt=>{const o=osc(f,'sawtooth',t+i*.08,2.4,.05,{a:1.2,lp:1500});o.detune.value=dt})})}
+};
+const DUR={toc:1,ding:1.8,cristal:1.8,platillo:2,brujeria:3.6,arp:1.4,meses:2,nivel:1.7,guau:.6,cofre:1.5,chaching:1.5,flota:2.6,campanitas:2.8,alarma:2.5,monedas:.7,gema:1.9,codigo:.7,pop:.2,silbato:.5,pip:.3,guau1:.3,nada:.3,puerta:2.2,intro:3.5};
+function toca(eid,i){const e=EV.find(x=>x.id===eid),k=e.o[i][0];ac();const p=$('p-'+eid+'-'+i);p.classList.add('on');try{SON[k](C.currentTime+.03)}catch(x){}setTimeout(()=>p.classList.remove('on'),(DUR[k]||1)*1000);return DUR[k]||1}
+document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;if(b.classList.contains('play'))toca(b.dataset.e,+b.dataset.i);if(b.classList.contains('pick')){const e=b.dataset.e,i=+b.dataset.i;S[e]=S[e]===i?null:i;if(S[e]==null)delete S[e];try{localStorage.setItem('zm-alertas-son',JSON.stringify(S))}catch(x){}pinta()}});
+$('todo').onclick=()=>{let t=0;EV.forEach(e=>{if(S[e.id]==null)return;setTimeout(()=>toca(e.id,S[e.id]),t*1000);t+=(DUR[e.o[S[e.id]][0]]||1)+.6})};
+$('copiar').onclick=async()=>{const txt='Sonidos elegidos: '+EV.map(e=>e.n+': '+(S[e.id]==null?'sin elegir':'ABC'[S[e.id]]+' '+e.o[S[e.id]][1])).join(' · ');try{await navigator.clipboard.writeText(txt);$('copiar').textContent='✓ copiado'}catch(x){$('copiar').textContent='no pude copiar'}setTimeout(()=>$('copiar').textContent='Copiar elección',1800)};
+}
+</script></body></html>
