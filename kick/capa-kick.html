@@ -1,0 +1,106 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../marca.css"><title>Capa Kick · clima y boliche de la casita</title>
+<style>html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:transparent}
+#st{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+canvas{position:absolute;left:0;top:0}
+@font-face{font-family:'Reggae One';src:url(../fuentes/reggae-one-400.woff2) format('woff2')}
+#subC{position:absolute;left:760px;top:250px;width:760px;padding:26px 34px;background:linear-gradient(160deg,#07130a,#0d0b12 70%);border:5px solid #53fc18;border-radius:26px;box-shadow:0 0 0 4px #000,0 0 40px #53fc18aa;color:#fff;font-family:'Reggae One',var(--zm-font),sans-serif;text-align:center;transform:translateY(-40px) scale(.85);opacity:0;transition:all .5s cubic-bezier(.3,1.5,.5,1)}
+#subC.ver{transform:none;opacity:1}#subC .a{font-size:44px;color:#b6ff8a;text-shadow:0 0 12px #53fc18}#subC .n{font-size:58px;color:#fff;margin:6px 0 10px;overflow-wrap:anywhere}#subC .b{font-size:32px;color:#e8e2f4;line-height:1.3}
+#copi{position:absolute;left:0;top:0;width:84px;height:100px;pointer-events:none;opacity:0;transition:opacity .8s}#copi img{width:100%;height:100%;display:block;filter:drop-shadow(0 4px 3px #0008)}
+#copiB{position:absolute;left:0;top:0;transform:translate(-50%,-100%);background:#fff;color:#0b0620;font:22px 'Reggae One',sans-serif;padding:6px 14px;border-radius:14px 14px 14px 4px;white-space:nowrap;opacity:0;transition:opacity .3s;pointer-events:none}
+#diag{position:fixed;left:8px;bottom:8px;font:18px monospace;color:#7dffb0;background:#000c;padding:6px 10px;border:2px solid #7dffb0;display:none}</style></head>
+<body><div id="st"><canvas id="cv" width="1920" height="1080"></canvas><div id="copi"><img src="../img/copito-kick.png"></div><div id="copiB"></div><div id="subC"><div class="a">👽 ¡gracias por suscribirte!</div><div class="n"></div><div class="b">AAAAA vino el jefe y te abdujo<br>para darte la bienvenida wa 🛸</div></div></div><div id="st2"></div><div id="diag"></div>
+<script>
+// Capa que va ENCIMA de la casita de Kick en OBS (misma posición y tamaño que la casita, 1920x1080).
+// Lee el estado compartido de la botonera unificada (/casa/estado): el clima se ve por la ventana del cuarto
+// y el modo boliche prende luces de colores adentro (desde TikTok se ven por las ventanas de la fachada).
+const Q=new URLSearchParams(location.search), DX=+Q.get('dx')||0, DY=+Q.get('dy')||0, SC=+Q.get('s')||1, SON=Q.get('sonido')!=='0';
+document.getElementById('st').style.transform='translate('+DX+'px,'+DY+'px) scale('+SC+')';
+const VEN={x:167,y:455,w:88,h:105};                       // vidrio de la ventana del cuarto (casita v21)
+const PISOS=[{x:35,y:395,w:530,h:310,lx:316,ly:470},{x:35,y:735,w:530,h:315,lx:322,ly:808}]; // cuarto y planta baja, con su lámpara
+const cv=document.getElementById('cv'), g=cv.getContext('2d');
+let C={clima:'noche',boliche:0,t:0,vol:.6}; let flash=0, rayoProx=0; const VOL=()=>C.vol==null?.6:Math.max(0,Math.min(1,+C.vol));
+const gotas=Array.from({length:120},()=>[Math.random(),Math.random(),.6+Math.random()*.8]);
+// sonido de lluvia real (el mismo del overlay de TikTok) bajito, y trueno sintetizado
+let lluviaA=null; const AC=()=>window.__ac||(window.__ac=new AudioContext());
+function lluvia(on,vol){ if(!SON) return; if(on&&!lluviaA){ lluviaA=new Audio('/sonidos/ambiente/lluvia.mp3'); lluviaA.loop=true; lluviaA.play().catch(()=>{}); } if(lluviaA){ lluviaA.volume=on?vol*VOL():0; if(!on){ lluviaA.pause(); lluviaA=null; } } }
+function trueno(){ if(!SON) return; try{ const c=AC(), t=c.currentTime+.4, n=c.createBuffer(1,c.sampleRate*3,c.sampleRate), d=n.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; const s=c.createBufferSource(); s.buffer=n; const f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=160; const gg=c.createGain(); gg.gain.setValueAtTime(.0001,t); gg.gain.linearRampToValueAtTime(.35*VOL()+.0002,t+.05); gg.gain.exponentialRampToValueAtTime(.0001,t+2.6); s.connect(f); f.connect(gg); gg.connect(c.destination); s.start(t); s.stop(t+3); }catch(e){} }
+function aplica(){ const k=C.clima; lluvia(k==='lluvia'||k==='tormenta'||k==='tetrico', k==='tormenta'?.22:.12); }
+function lee(){ fetch('/casa/estado',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(o=>{ if(!o) return; const cambio=o.clima!==C.clima||o.vol!==C.vol; C=Object.assign({clima:'noche',boliche:0},o); if(cambio) aplica(); dg('clima: '+C.clima+' · boliche: '+(C.boliche?'sí':'no')); }).catch(()=>dg('sin servidor (abrí Iniciar overlays Zetamel.bat)')); }
+const dg=t=>{ const d=document.getElementById('diag'); if(Q.has('diag')){ d.style.display='block'; d.textContent=t; } };
+setInterval(lee,1500); lee();
+const COLS=['255,47,208','34,229,255','155,92,255','61,255,138','255,210,58','255,79,109'];
+function frame(ms){ const t=ms/1000; g.clearRect(0,0,1920,1080); const k=C.clima;
+  // ---- clima por la ventana ----
+  g.save(); g.beginPath(); g.rect(VEN.x,VEN.y,VEN.w,VEN.h); g.clip();
+  if(k==='atardecer'){ const gr=g.createLinearGradient(0,VEN.y,0,VEN.y+VEN.h); gr.addColorStop(0,'rgba(90,52,112,.55)'); gr.addColorStop(.6,'rgba(230,110,110,.55)'); gr.addColorStop(1,'rgba(250,190,140,.6)'); g.fillStyle=gr; g.fillRect(VEN.x,VEN.y,VEN.w,VEN.h); }
+  if(k==='niebla'||k==='tetrico'||k==='lluvia'||k==='tormenta'){ g.fillStyle=k==='niebla'?'rgba(190,200,220,.45)':'rgba(120,130,160,.22)'; g.fillRect(VEN.x,VEN.y,VEN.w,VEN.h); }
+  if(k==='tetrico'){ g.fillStyle='rgba(120,10,20,'+(.12+.08*Math.sin(t*2))+')'; g.fillRect(VEN.x,VEN.y,VEN.w,VEN.h); }
+  if(k==='lluvia'||k==='tormenta'||k==='tetrico'){ const n=k==='tormenta'?120:70; g.strokeStyle='rgba(190,210,245,.55)'; g.lineWidth=1.2; g.beginPath(); for(let i=0;i<n;i++){ const d=gotas[i]; d[1]+=.02*d[2]*(k==='tormenta'?1.6:1); d[0]-=.004*(k==='tormenta'?2:1); if(d[1]>1){ d[1]=0; d[0]=Math.random()*1.2; } const x=VEN.x+d[0]*VEN.w, y=VEN.y+d[1]*VEN.h; g.moveTo(x,y); g.lineTo(x-2,y+9); } g.stroke(); }
+  if(k==='nieve'){ g.fillStyle='rgba(255,255,255,.9)'; for(let i=0;i<70;i++){ const d=gotas[i]; d[1]+=.003*d[2]; d[0]+=Math.sin(t+i)*.0015; if(d[1]>1){ d[1]=0; d[0]=Math.random(); } g.beginPath(); g.arc(VEN.x+d[0]*VEN.w,VEN.y+d[1]*VEN.h,1+d[2],0,7); g.fill(); } g.fillStyle='rgba(240,246,255,.85)'; g.fillRect(VEN.x,VEN.y+VEN.h-7,VEN.w,7); }
+  if(k==='tormenta'&&ms>rayoProx){ rayoProx=ms+7000+Math.random()*9000; flash=1; setTimeout(trueno,250); }
+  if(flash>0){ g.fillStyle='rgba(225,235,255,'+(.9*flash)+')'; g.fillRect(VEN.x,VEN.y,VEN.w,VEN.h); }
+  g.restore();
+  if(flash>0){ // el relámpago ilumina el cuarto desde la ventana
+    const p=PISOS[0], gr=g.createRadialGradient(VEN.x+VEN.w/2,VEN.y+VEN.h/2,10,VEN.x+VEN.w/2,VEN.y+VEN.h/2,420); gr.addColorStop(0,'rgba(210,225,255,'+(.45*flash)+')'); gr.addColorStop(1,'rgba(210,225,255,0)');
+    g.save(); g.beginPath(); g.rect(p.x,p.y,p.w,p.h); g.clip(); g.globalCompositeOperation='screen'; g.fillStyle=gr; g.fillRect(p.x,p.y,p.w,p.h); g.restore(); flash=Math.max(0,flash-.06); }
+  // ---- modo boliche: luces de colores que barren los dos pisos + bola de espejos ----
+  if(C.boliche){ PISOS.forEach((p,pi)=>{ g.save(); g.beginPath(); g.rect(p.x,p.y,p.w,p.h); g.clip(); g.globalCompositeOperation='screen';
+      g.fillStyle='rgba(20,0,40,.25)'; g.fillRect(p.x,p.y,p.w,p.h);
+      for(let i=0;i<4;i++){ const c=COLS[(Math.floor(t*2.2)+i*2+pi)%COLS.length], a=t*(.9+i*.25)+i*1.7+pi, x=p.lx+Math.cos(a)*p.w*.42, y=p.y+p.h*.55+Math.sin(a*1.3)*p.h*.35, kk=.55+.45*Math.abs(Math.sin(t*5+i));
+        const gr=g.createRadialGradient(x,y,4,x,y,110); gr.addColorStop(0,'rgba('+c+','+(.55*kk)+')'); gr.addColorStop(1,'rgba('+c+',0)'); g.fillStyle=gr; g.beginPath(); g.moveTo(p.lx,p.ly); g.lineTo(x-70,y); g.arc(x,y,110,Math.PI,0,true); g.lineTo(p.lx,p.ly); g.fill();
+        g.fillStyle='rgba('+c+','+(.18*kk)+')'; g.beginPath(); g.moveTo(p.lx,p.ly); g.lineTo(x-70,y+40); g.lineTo(x+70,y+40); g.closePath(); g.fill(); }
+      for(let i=0;i<26;i++){ const a=t*.8+i*.9, r=60+((i*37)%180); g.fillStyle='rgba(255,255,255,'+(.35+.3*Math.sin(t*6+i))+')'; g.fillRect(p.lx+Math.cos(a)*r*1.6,p.ly+20+Math.abs(Math.sin(a))*r,3,3); }
+      g.restore();
+      // bola de espejos colgando de la lámpara
+      const bx=p.lx, by=p.ly+26; g.strokeStyle='#888'; g.lineWidth=1.5; g.beginPath(); g.moveTo(bx,p.ly); g.lineTo(bx,by-13); g.stroke();
+      const gr=g.createRadialGradient(bx-4,by-4,2,bx,by,14); gr.addColorStop(0,'#fff'); gr.addColorStop(1,'#8a8fa8'); g.fillStyle=gr; g.beginPath(); g.arc(bx,by,13,0,7); g.fill();
+      g.fillStyle='rgba(30,30,50,.5)'; for(let yy=-10;yy<=10;yy+=5) g.fillRect(bx-13,by+yy,26,1); for(let xx=-10;xx<=10;xx+=5) g.fillRect(bx+xx+((t*20)%5),by-13,1,26);
+    }); }
+  requestAnimationFrame(frame); }
+
+// ---- sub de Kick: cartel + sonido alienígena (sonidos/alien-sub.mp3 si existe; si no, sintetizado) ----
+// sonido de suscripción: futurista oscuro, "brujería" (drone + coro raro + campanas metálicas + caída de abducción)
+function brujeria(vol){ try{ vol=Math.max(0,Math.min(1,+vol||0)); if(vol<.01) return; const c=window.__acB||(window.__acB=new (window.AudioContext||window.webkitAudioContext)()); if(c.state==='suspended') c.resume();
+  const t0=c.currentTime+.05, D=5.2, M=c.createGain(); M.gain.value=vol*.9; const comp=c.createDynamicsCompressor(); M.connect(comp); comp.connect(c.destination);
+  const env=(g,a,h,r,v,ti)=>{ g.gain.setValueAtTime(.0001,ti); g.gain.linearRampToValueAtTime(v,ti+a); g.gain.setValueAtTime(v,ti+a+h); g.gain.exponentialRampToValueAtTime(.0001,ti+a+h+r); };
+  // drone grave que respira
+  const lp=c.createBiquadFilter(); lp.type='lowpass'; lp.Q.value=8; lp.frequency.setValueAtTime(180,t0); lp.frequency.linearRampToValueAtTime(1100,t0+2.2); lp.frequency.linearRampToValueAtTime(160,t0+D); const dg=c.createGain(); env(dg,.8,D-2,1.2,.22,t0); lp.connect(dg); dg.connect(M);
+  for(const f of [55,55.6,82.4]){ const o=c.createOscillator(); o.type='sawtooth'; o.frequency.value=f; o.connect(lp); o.start(t0); o.stop(t0+D+.2); }
+  // coro raro (acorde disminuido con vibrato lento)
+  for(const [f,d] of [[220,.3],[261.6,.6],[311.1,.9],[369.9,1.2]]){ const o=c.createOscillator(), g=c.createGain(), l=c.createOscillator(), lg=c.createGain(); o.type='triangle'; o.frequency.value=f; l.frequency.value=4.5+Math.random(); lg.gain.value=f*.018; l.connect(lg); lg.connect(o.frequency); env(g,1.2,1.6,1.4,.05,t0+d); o.connect(g); g.connect(M); o.start(t0+d); o.stop(t0+d+4.4); l.start(t0+d); l.stop(t0+d+4.4); }
+  // campanas metálicas (FM)
+  for(const ti of [.9,1.9,2.6,3.3]){ const car=c.createOscillator(), mod=c.createOscillator(), mg=c.createGain(), g=c.createGain(), f=600+Math.random()*700; car.frequency.value=f; mod.frequency.value=f*2.76; mg.gain.value=f*1.8; mod.connect(mg); mg.connect(car.frequency); env(g,.005,.05,1.1,.06,t0+ti); car.connect(g); g.connect(M); car.start(t0+ti); mod.start(t0+ti); car.stop(t0+ti+1.3); mod.stop(t0+ti+1.3); }
+  // susurro de ruido que sube
+  const nb=c.createBuffer(1,c.sampleRate*2,c.sampleRate), nd=nb.getChannelData(0); for(let i=0;i<nd.length;i++) nd[i]=Math.random()*2-1; const ns=c.createBufferSource(); ns.buffer=nb; ns.loop=true; const bp=c.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=4; bp.frequency.setValueAtTime(400,t0+.5); bp.frequency.exponentialRampToValueAtTime(3200,t0+3.6); const ng=c.createGain(); env(ng,1.4,1.2,1.2,.05,t0+.5); ns.connect(bp); bp.connect(ng); ng.connect(M); ns.start(t0+.5); ns.stop(t0+4.5);
+  // caída de abducción
+  const s=c.createOscillator(), sg=c.createGain(); s.type='sine'; s.frequency.setValueAtTime(1400,t0+3.4); s.frequency.exponentialRampToValueAtTime(60,t0+D); env(sg,.05,1.2,.6,.12,t0+3.4); s.connect(sg); sg.connect(M); s.start(t0+3.4); s.stop(t0+D+.2);
+ }catch(e){} }
+const SUBV=()=>C.subVol==null?.5:Math.max(0,Math.min(1,+C.subVol));
+function alien(){ if(!SON) return; const v=SUBV(); if(v<.01) return; const a=new Audio('/sonidos/alien-sub.mp3'); a.volume=Math.min(1,.8*v); a.play().catch(()=>brujeria(v)); }
+const SUBQ=[]; let subOn=false; const vistoS={};
+function subKick(n,vis){ n=String(n||'').replace(/^@/,'').slice(0,24)||'vecin@'; const k=n.toLowerCase(), t=Date.now(); if(!vis&&vistoS[k]&&t-vistoS[k]<600000&&n!=='prueba') return; vistoS[k]=t; if(SUBQ.length<12) SUBQ.push({n,vis}); if(!subOn) sigueSub(); }
+function sigueSub(){ const it=SUBQ.shift(); if(!it){ subOn=false; return; } const n=it.n; subOn=true; const c=document.getElementById('subC'); c.querySelector('.n').textContent='@'+n; c.querySelector('.a').textContent=it.vis?'🛸 ¡vino de visita!':'👽 ¡gracias por suscribirte!'; c.querySelector('.b').innerHTML=it.vis?'el jefe te trajo a la casita<br>pasá, ponete cómodo wa 🏠':'AAAAA vino el jefe y te abdujo<br>para darte la bienvenida wa 🛸'; alien(); setTimeout(()=>{ c.classList.add('ver'); },1200); setTimeout(()=>c.classList.remove('ver'),11500); setTimeout(sigueSub,12500); }
+window.subKick=subKick;
+(function sb(){ let w, re=1000; const nom=u=>u&&(u.name||u.login||u.userName||u.username);
+  try{ w=new WebSocket(Q.get('ws')||'ws://127.0.0.1:8080/'); }catch(e){ return; }
+  w.onopen=()=>{ w.send(JSON.stringify({request:'Subscribe',id:'capa-subs',events:{Kick:['Subscription','Resubscription','GiftSubscription','MassGiftSubscription'],General:['Custom']}})); };
+  w.onmessage=ev=>{ let m; try{ m=JSON.parse(ev.data); }catch(e){ return; } const e=m.event; if(!e) return; let d=m.data||{};
+    if(e.source==='Kick'){ if(e.type==='Subscription'||e.type==='Resubscription') subKick(nom(d.user)); else if(e.type==='GiftSubscription') subKick(nom(d.recipient)); else if(e.type==='MassGiftSubscription') (d.recipients||[]).slice(0,5).forEach(r=>subKick(nom(r))); }
+    else if(e.source==='General'&&e.type==='Custom'){ try{ if(typeof d==='string') d=JSON.parse(d); if(d.data&&!d.casa) d=typeof d.data==='string'?JSON.parse(d.data):d.data; }catch(x){ return; } if(d&&d.casa==='sub') subKick(d.nombre||'prueba',!!d.visita); } };
+  w.onclose=()=>setTimeout(sb,8000); })();
+
+// ---- Copito adentro de la casa (cuando en TikTok entra por la puerta, acá aparece y pasea) ----
+const CO={on:false,x:150,piso:1,dir:1,obj:300,next:0,hab:0,habT:''}; const FRASES=['¡guau! bienvenidos a la casa 💚','¡vinieron desde TikTok! 🐾','¿vieron el platillo? 🛸','esta es mi casa nueva 🏠','¡pónganse cómodos! 🛋️'];
+const PIS=[{y:1046,x0:90,x1:520},{y:702,x0:90,x1:520}];
+let estT=0, dentroTT=false; function leeEst(){ fetch('/cmd/estado',{cache:'no-store'}).then(r=>r.json()).then(e=>{ estT=e.t||0; dentroTT=!!e.copiDentro; }).catch(()=>{}); } setInterval(leeEst,2000); leeEst();
+function copiQuiere(){ const vivo=Date.now()-estT<20000; return vivo?dentroTT:C.copito==='adentro'; }
+(function copiLoop(ms){ const el=document.getElementById('copi'), b=document.getElementById('copiB'); const q=copiQuiere();
+  if(q&&!CO.on){ CO.on=true; CO.piso=0; CO.x=150; CO.obj=320; CO.next=ms+2500; CO.hab=ms+1500; CO.habT='¡llegué! 🐾'; }
+  if(!q&&CO.on){ CO.on=false; }
+  el.style.opacity=CO.on?1:0; if(CO.on){ const P=PIS[CO.piso]; const d=CO.obj-CO.x; if(Math.abs(d)>3){ CO.dir=Math.sign(d); CO.x+=CO.dir*1.3; } else if(ms>CO.next){ if(Math.random()<.18) CO.piso=1-CO.piso; CO.obj=P.x0+Math.random()*(P.x1-P.x0); CO.next=ms+2500+Math.random()*4000; if(Math.random()<.35){ CO.hab=ms; CO.habT=FRASES[Math.floor(Math.random()*FRASES.length)]; } }
+    const anda=Math.abs(d)>3, bob=anda?Math.abs(Math.sin(ms/90))*6:0, y=PIS[CO.piso].y-100-bob;
+    el.style.left=(CO.x-42)+'px'; el.style.top=y+'px'; el.style.transform='scaleX('+(CO.dir<0?-1:1)+') rotate('+(anda?Math.sin(ms/90)*4:0)+'deg)';
+    const ver=ms-CO.hab<3500&&ms>=CO.hab; b.style.opacity=ver?1:0; if(ver){ b.textContent=CO.habT; b.style.left=CO.x+'px'; b.style.top=(y-6)+'px'; } } else b.style.opacity=0;
+  requestAnimationFrame(copiLoop); })(performance.now());
+requestAnimationFrame(frame);
+</script></body></html>

@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Kick · platillo con baúl</title>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:transparent;transform-origin:0 0}
+canvas{position:absolute;inset:0}
+#cartel{position:absolute;left:50%;top:300px;transform:translateX(-50%) scale(.6);opacity:0;padding:16px 36px;border-radius:16px;background:rgba(5,9,17,.86);border:2px solid #b28fef;color:#ece8dd;text-align:center;font-family:'Big Shoulders Display',sans-serif;letter-spacing:1px;white-space:nowrap;box-shadow:0 0 30px rgba(178,143,239,.35)}
+#cartel b{display:block;font-size:58px;color:#b28fef;line-height:1}
+#cartel span{font-family:'JetBrains Mono',monospace;font-size:24px}
+#nombre{position:absolute;opacity:0;transform:translate(-50%,-100%);padding:6px 18px;background:#ece8dd;color:#050911;border-radius:8px;font-family:'Big Shoulders Display',sans-serif;font-size:34px;letter-spacing:2px;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+#estado{position:absolute;left:12px;bottom:10px;font:16px monospace;color:#b28fef;opacity:.6}
+</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+</head>
+<body>
+<div id="cartel"><b id="cTit">¡NUEVO VECINO!</b><span id="cSub"></span></div>
+<div id="nombre"></div>
+<div id="estado"></div>
+<script type="module">
+// Overlay de Kick (OBS, fuente de navegador 1920x1080). Con cada sub de Kick, el platillo (piloteado por el gato de Mel)
+// trae el baúl de quien se suscribió: lo baja con el rayo, el baúl se abre y sale una carta.
+// Parámetros: ?sb=ws://127.0.0.1:8080/ · ?x=0.78 (dónde cae) · ?demo=nombre · ?debug=1 · ?fondo=%23262335 (solo vista previa)
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const q = new URLSearchParams(location.search);
+const SB = q.get('sb') || 'ws://127.0.0.1:8080/';
+const POSX = Math.min(.95, Math.max(.05, +(q.get('x') || .78)));
+const DEBUG = q.get('debug') === '1';
+const W = 1920, H = 1080, estado = document.getElementById('estado');
+
+// ---------- escena ----------
+const ren = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+ren.setPixelRatio(1); ren.setSize(W, H);
+ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1.05; ren.outputColorSpace = THREE.SRGBColorSpace;
+document.body.prepend(ren.domElement);
+const esc = new THREE.Scene();
+esc.environment = new THREE.PMREMGenerator(ren).fromScene(new RoomEnvironment(), .04).texture;
+const cam = new THREE.PerspectiveCamera(30, W / H, .1, 100); cam.position.set(0, 0, 14);
+esc.add(new THREE.HemisphereLight(0xdcd6ff, 0x2a2652, .6));
+const sol = new THREE.DirectionalLight(0xfff2e6, 1.6); sol.position.set(4, 8, 6); esc.add(sol);
+const U = H / (2 * 14 * Math.tan(15 * Math.PI / 180));           // píxeles por unidad en z=0
+const PX = (POSX - .5) * W / U, SUELO = -(H / 2 - 190) / U, CIELO = (H / 2 - 150) / U;
+
+const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+const glowTex = canvasTex(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.25, 'rgba(214,190,255,.8)'); r.addColorStop(1, 'rgba(178,143,239,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
+const rayoTex = canvasTex(32, 256, (g) => { const r = g.createLinearGradient(0, 256, 0, 0); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,240,220,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 256); });
+const hazTex = canvasTex(8, 256, (g) => { const r = g.createLinearGradient(0, 0, 0, 256); r.addColorStop(0, 'rgba(160,255,230,.85)'); r.addColorStop(1, 'rgba(178,143,239,0)'); g.fillStyle = r; g.fillRect(0, 0, 8, 256); });
+const aditivo = (map, opacity = 1) => new THREE.MeshBasicMaterial({ map, transparent: true, opacity, blending: THREE.NormalBlending, depthWrite: false, side: THREE.DoubleSide });
+
+// ---------- baúl ----------
+const madera = canvasTex(512, 512, (g) => {
+  g.fillStyle = '#8b5a3a'; g.fillRect(0, 0, 512, 512);
+  for (let k = 0; k < 6; k++) { const y = k * 86; g.fillStyle = ['#93603d', '#865637', '#8f5d3b'][k % 3]; g.fillRect(0, y + 3, 512, 80); g.fillStyle = 'rgba(40,20,10,.55)'; g.fillRect(0, y, 512, 4);
+    for (let j = 0; j < 14; j++) { g.strokeStyle = `rgba(60,30,15,${.08 + Math.random() * .12})`; g.lineWidth = 1 + Math.random() * 2; g.beginPath(); const yy = y + 8 + Math.random() * 70; g.moveTo(0, yy); g.bezierCurveTo(170, yy + Math.random() * 8 - 4, 340, yy + Math.random() * 8 - 4, 512, yy); g.stroke(); } }
+});
+const mMadera = new THREE.MeshStandardMaterial({ map: madera, roughness: .65, metalness: 0 });
+const mMetal = new THREE.MeshStandardMaterial({ color: 0xdedce8, roughness: .28, metalness: 1 });
+const mOscuro = new THREE.MeshStandardMaterial({ color: 0x2a1a14, roughness: 1 });
+const mCristal = new THREE.MeshStandardMaterial({ color: 0xb28fef, emissive: 0x7b4fd6, emissiveIntensity: .6, roughness: .15, metalness: .1 });
+const mGema = new THREE.MeshStandardMaterial({ color: 0xc9b0ff, emissive: 0x8a5cf0, emissiveIntensity: .8, roughness: .1 });
+
+const baul = new THREE.Group(); esc.add(baul); baul.visible = false;
+const cuerpo = new THREE.Mesh(new RoundedBoxGeometry(2, 1.1, 1.4, 5, .1), mMadera); cuerpo.position.y = .55; baul.add(cuerpo);
+const hueco = new THREE.Mesh(new THREE.BoxGeometry(1.8, .02, 1.2), mOscuro); hueco.position.y = 1.08; baul.add(hueco);
+[-.92, .92].forEach(x => { const b = new THREE.Mesh(new RoundedBoxGeometry(.18, 1.14, 1.46, 4, .05), mMetal); b.position.set(x, .55, 0); baul.add(b); });
+const franja = new THREE.Mesh(new RoundedBoxGeometry(2.04, .16, 1.46, 4, .05), mMetal); franja.position.y = 1.02; baul.add(franja);
+const cristales = new THREE.Group(); baul.add(cristales);
+for (let k = 0; k < 7; k++) { const c = new THREE.Mesh(new THREE.OctahedronGeometry(.16 + Math.random() * .1), mCristal); c.position.set(-.65 + k * .22, 1.05 + Math.random() * .08, (Math.random() - .5) * .6); c.rotation.set(Math.random(), Math.random(), Math.random()); cristales.add(c); }
+const piv = new THREE.Group(); piv.position.set(0, 1.1, -.7); baul.add(piv);
+const tapa = new THREE.Group(); tapa.position.z = .7; piv.add(tapa);
+const semi = (r, largo, mat) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, largo, 40, 1, false, 0, Math.PI), mat); m.rotation.z = Math.PI / 2; return m; };
+tapa.add(semi(.7, 2, mMadera));
+const fondoTapa = new THREE.Mesh(new THREE.BoxGeometry(2, .04, 1.4), mOscuro); fondoTapa.position.y = .02; tapa.add(fondoTapa);
+[-.92, .92].forEach(x => { const s = semi(.74, .18, mMetal); s.position.x = x; tapa.add(s); });
+const cerr = new THREE.Group(); cerr.position.set(0, -.02, .74); tapa.add(cerr);
+const placa = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .08, 8), mMetal); placa.rotation.set(Math.PI / 2, 0, Math.PI / 8); cerr.add(placa);
+const gema = new THREE.Mesh(new THREE.OctahedronGeometry(.08), mGema); gema.position.z = .07; cerr.add(gema);
+const sombra = new THREE.Mesh(new THREE.CircleGeometry(1.4, 32), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: .35, depthWrite: false })); sombra.rotation.x = -Math.PI / 2; esc.add(sombra); sombra.visible = false;
+baul.rotation.set(.22, -.45, 0);
+
+// efectos de apertura
+const brillo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.NormalBlending, transparent: true, opacity: 0, depthWrite: false })); brillo.scale.setScalar(5); esc.add(brillo);
+const rayos = new THREE.Group(); esc.add(rayos);
+for (let k = 0; k < 12; k++) { const r = new THREE.Mesh(new THREE.PlaneGeometry(.35, 4.5), aditivo(rayoTex, 0)); r.geometry.translate(0, 2.25, 0); r.rotation.z = k / 12 * Math.PI * 2; rayos.add(r); }
+const chispas = []; for (let k = 0; k < 40; k++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.NormalBlending, transparent: true, opacity: 0, depthWrite: false, color: k % 3 ? 0xd6c2ff : 0x9ff7e6 })); s.scale.setScalar(.18); esc.add(s); chispas.push(s); }
+
+// carta: frente "?" y dorso con la carta de Copito
+const CARTAS = [['Zoomies 3000', 'común'], ['copito.exe', 'rara'], ['Noche de Lobo', 'épica'], ['Lluvia de huesitos', 'épica'], ['DJ Copito', 'rara'], ['El Gran Copo', 'legendaria'], ['Siesta express', 'común'], ['Capa de superperro', 'muy rara']];
+function texCarta(frente, nombre = '', rareza = '') { return canvasTex(256, 352, (g, w, h) => {
+  const hex = (r) => { g.beginPath(); for (let k = 0; k < 6; k++) { const a = Math.PI / 3 * k - Math.PI / 2; g[k ? 'lineTo' : 'moveTo'](w / 2 + Math.cos(a) * r * .85, h / 2 + Math.sin(a) * r); } g.closePath(); };
+  const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#e9e6f2'); gr.addColorStop(1, '#9e9cab'); g.fillStyle = gr; hex(170); g.fill();
+  const gi = g.createLinearGradient(0, 0, w, h); gi.addColorStop(0, frente ? '#cdb6ff' : '#2a2652'); gi.addColorStop(1, frente ? '#8a5cf0' : '#433e7b'); g.fillStyle = gi; hex(150); g.fill();
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (frente) { g.fillStyle = '#ece8dd'; g.font = '900 150px Arial'; g.fillText('?', w / 2, h / 2 + 8); }
+  else { g.fillStyle = '#b28fef'; g.font = '700 18px Arial'; g.fillText(rareza.toUpperCase(), w / 2, h / 2 - 70); g.fillStyle = '#ece8dd'; g.font = '800 30px Arial';
+    const pal = nombre.split(' '); let l1 = '', l2 = ''; pal.forEach(p => ((l1 + ' ' + p).length < 13 && !l2 ? l1 = (l1 + ' ' + p).trim() : l2 = (l2 + ' ' + p).trim())); g.fillText(l1, w / 2, h / 2 - 12); g.fillText(l2, w / 2, h / 2 + 26);
+    g.font = '60px Arial'; g.fillText('🐾', w / 2, h / 2 + 90); }
+}); }
+const carta = new THREE.Group(); esc.add(carta); carta.visible = false;
+const cFrente = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.79), new THREE.MeshBasicMaterial({ map: texCarta(true), transparent: true })); carta.add(cFrente);
+const cDorso = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.79), new THREE.MeshBasicMaterial({ transparent: true })); cDorso.rotation.y = Math.PI; carta.add(cDorso);
+
+// ---------- platillo ----------
+const ovni = new THREE.Group(); esc.add(ovni); ovni.visible = false;
+const perfil = [[0, -.26], [.9, -.24], [1.5, -.12], [1.75, -.02], [1.78, .03], [1.55, .13], [1.0, .22], [.6, .26], [0, .27]].map(([x, y]) => new THREE.Vector2(x, y));
+const mCasco = new THREE.MeshStandardMaterial({ color: 0xc9ccd3, roughness: .35, metalness: .75 });
+const casco = new THREE.Mesh(new THREE.LatheGeometry(perfil, 64), mCasco); ovni.add(casco);
+const base = new THREE.Mesh(new THREE.CylinderGeometry(.5, .62, .3, 40), mCasco); base.position.y = -.38; ovni.add(base);
+const luces = []; for (let k = 0; k < 22; k++) { const a = k / 22 * Math.PI * 2; const l = new THREE.Mesh(new THREE.SphereGeometry(.055, 12, 8), new THREE.MeshStandardMaterial({ color: 0x47d16b, emissive: 0x2bd65a, emissiveIntensity: 1.2 })); l.position.set(Math.cos(a) * 1.45, -.1, Math.sin(a) * 1.45); ovni.add(l); luces.push(l); }
+
+// Piloto: el gato de Mel (gris y blanco, ojos amarillo verdoso, traje con corbata roja)
+const piloto = new THREE.Group(); piloto.position.y = .2; ovni.add(piloto);
+const mat = (c, r = .9, e = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, emissive: e });
+const mGris = mat(0x8d8f97), mBlanco = mat(0xf6f4f0), mRosa = mat(0xf0a5b2, .6), mOjo = mat(0xcbb83c, .2, 0x3a3300), mNegro = mat(0x0d0d0f, .3), mSaco = mat(0x1c1d24, .8), mCorbata = mat(0xd21f2b, .5);
+const esf = (r, m, x, y, z, s = [1, 1, 1]) => { const e = new THREE.Mesh(new THREE.SphereGeometry(r, 28, 18), m); e.position.set(x, y, z); e.scale.set(...s); return e; };
+piloto.add(esf(.3, mSaco, 0, .1, 0, [1, .85, .9]));
+piloto.add(esf(.1, mBlanco, 0, .23, .21, [1.1, 1.4, .5]));
+const corbata = new THREE.Mesh(new THREE.BoxGeometry(.07, .2, .03), mCorbata); corbata.position.set(0, .17, .27); corbata.rotation.x = -.25; piloto.add(corbata);
+piloto.add(esf(.035, mCorbata, 0, .29, .26));
+const cabeza = new THREE.Group(); cabeza.position.y = .5; piloto.add(cabeza);
+cabeza.add(esf(.27, mGris, 0, 0, 0, [1.1, .95, 1]));
+cabeza.add(esf(.17, mBlanco, 0, -.09, .14, [1.2, .8, .85]));
+cabeza.add(esf(.08, mBlanco, 0, .07, .21, [.7, 1.7, .5]));
+const ojos = [-1, 1].map(s => { const o = new THREE.Group(); o.position.set(s * .1, .03, .21); o.add(esf(.055, mOjo, 0, 0, 0)); o.add(esf(.05, mNegro, 0, 0, .035, [.22, .9, .3])); cabeza.add(o); return o; });
+cabeza.add(esf(.03, mRosa, 0, -.04, .28, [1.3, .8, .8]));
+const orejas = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(s * .17, .22, 0); g.rotation.z = -s * .35;
+  g.add(new THREE.Mesh(new THREE.ConeGeometry(.1, .24, 20), mGris)); const i = new THREE.Mesh(new THREE.ConeGeometry(.06, .16, 20), mRosa); i.position.set(0, -.01, .035); g.add(i); cabeza.add(g); return g; });
+
+const cupula = new THREE.Mesh(new THREE.SphereGeometry(.8, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: 0x2fb39d, transparent: true, opacity: .4, roughness: .05, metalness: 0, clearcoat: 1, clearcoatRoughness: .05 }));
+cupula.position.y = .2; ovni.add(cupula);
+// contorno holográfico (cáscara invertida con colores que se mueven)
+const holoMat = new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, uniforms: { t: { value: 0 } },
+  vertexShader: 'varying vec3 n; void main(){ n = normalize(normalMatrix*normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position + normal*0.07, 1.0); }',
+  fragmentShader: 'uniform float t; varying vec3 n; void main(){ vec3 c = 0.6 + 0.4*cos(6.2831*(t*0.25 + n.y*0.6 + n.x*0.4 + vec3(0.0,0.33,0.67))); c = mix(c, vec3(1.0,0.75,0.95), 0.35); gl_FragColor = vec4(c, 0.85); }' });
+[casco, cupula, base].forEach(m => { const h = new THREE.Mesh(m.geometry, holoMat); h.position.copy(m.position); h.scale.copy(m.scale).multiplyScalar(1.04); ovni.add(h); });
+const haz = new THREE.Mesh(new THREE.CylinderGeometry(.55, 1.4, 4.2, 40, 1, true), aditivo(hazTex, 0)); haz.position.y = -2.4; ovni.add(haz);
+ovni.scale.setScalar(.85); ovni.rotation.x = .28;
+
+// ---------- etiqueta y cartel ----------
+const nombreEl = document.getElementById('nombre'), cartel = document.getElementById('cartel');
+function seguirNombre() { const p = baul.position.clone(); p.y += 2.3; p.project(cam); nombreEl.style.left = ((p.x + 1) / 2 * W) + 'px'; nombreEl.style.top = ((1 - p.y) / 2 * H) + 'px'; }
+
+// ---------- secuencia de una sub ----------
+const fila = []; let ocupado = false; const vistos = new Map();
+function encolar(nombre, regalada) {
+  if (!nombre) return; const clave = String(nombre).toLowerCase(), ahora = Date.now();
+  if (vistos.has(clave) && ahora - vistos.get(clave) < 60000) return; // Kick puede repetir eventos
+  vistos.set(clave, ahora); fila.push({ nombre, regalada }); if (!ocupado) siguiente();
+}
+function chisporroteo(origen, cuantas, radio, dur) {
+  chispas.slice(0, cuantas).forEach(s => { s.position.copy(origen); s.material.opacity = 1; const a = Math.random() * Math.PI * 2, d = radio * (.5 + Math.random() * .7);
+    gsap.to(s.position, { x: origen.x + Math.cos(a) * d, y: origen.y + Math.abs(Math.sin(a)) * d, duration: dur, ease: 'power2.out' }); gsap.to(s.material, { opacity: 0, duration: dur + .3, delay: .2 }); });
+}
+function siguiente() {
+  const ev = fila.shift(); if (!ev) { ocupado = false; return; } ocupado = true;
+  const [cn, cr] = CARTAS[(Math.random() * CARTAS.length) | 0];
+  cDorso.material.map = texCarta(false, cn, cr); cDorso.material.needsUpdate = true;
+  document.getElementById('cSub').textContent = `${ev.nombre} se suscribió${ev.regalada ? ' (regalo)' : ''} · ¡te trajimos tu baúl!`;
+  nombreEl.textContent = 'BAÚL DE ' + String(ev.nombre).toUpperCase();
+  ovni.visible = true; ovni.position.set(-W / U / 2 - 3, CIELO, 0);
+  baul.visible = false; baul.position.set(PX, CIELO - 1.4, 0); baul.scale.setScalar(.01); baul.rotation.set(.22, -.45, 0); piv.rotation.x = 0;
+  cristales.scale.setScalar(.6); sombra.visible = true; sombra.position.set(PX, SUELO + .01, 0); sombra.scale.setScalar(.2); sombra.material.opacity = 0;
+  carta.visible = false; carta.scale.setScalar(.01); carta.rotation.set(0, 0, 0);
+  const tl = gsap.timeline({ onComplete: siguiente });
+  tl.to(cartel, { opacity: 1, scale: 1, duration: .45, ease: 'back.out(2)' })
+    .to(ovni.position, { x: PX, duration: 2, ease: 'power3.out' }, '<')
+    .fromTo(ovni.rotation, { z: -.25 }, { z: .12, duration: 1.4, ease: 'sine.inOut' }, '<')
+    .to(ovni.rotation, { z: 0, duration: .5, ease: 'sine.out' })
+    .to(haz.material, { opacity: .55, duration: .35 })
+    .fromTo(haz.scale, { y: .1 }, { y: 1, duration: .35 }, '<')
+    .call(() => { baul.visible = true; })
+    .to(baul.scale, { x: .95, y: .95, z: .95, duration: .5, ease: 'back.out(2)' })
+    .to(baul.position, { y: SUELO, duration: 1.6, ease: 'power1.inOut' }, '<.1')
+    .to(baul.rotation, { y: -.45 + Math.PI * 2, duration: 1.6, ease: 'power1.inOut' }, '<')
+    .to(sombra.material, { opacity: .35, duration: 1.6 }, '<').to(sombra.scale, { x: 1, y: 1, z: 1, duration: 1.6 }, '<')
+    .to(haz.material, { opacity: 0, duration: .3 })
+    .to(baul.scale, { y: .78, x: 1.08, z: 1.08, duration: .1 }, '<')
+    .to(baul.scale, { y: .95, x: .95, z: .95, duration: .35, ease: 'elastic.out(1.2,.4)' })
+    .to(ovni.position, { x: W / U / 2 + 4, y: CIELO + 1.5, duration: 1.6, ease: 'power2.in' }, '<')
+    .to(ovni.rotation, { z: -.2, duration: 1.6 }, '<')
+    .call(() => seguirNombre(), null, '<')
+    .to(nombreEl, { opacity: 1, duration: .3 }, '<')
+    .to(baul.rotation, { z: .07, duration: .06, repeat: 7, yoyo: true, ease: 'sine.inOut' }, '<.4')
+    .to(baul.rotation, { z: 0, duration: .06 })
+    .call(() => { const p = baul.position; brillo.position.set(p.x, p.y + 1.2, -.2); rayos.position.set(p.x, p.y + 1.1, -.6); })
+    .to(piv.rotation, { x: -1.95, duration: .45, ease: 'back.out(2.2)' })
+    .to(brillo.material, { opacity: 1, duration: .3 }, '<')
+    .to(rayos.children.map(r => r.material), { opacity: .45, duration: .4 }, '<')
+    .to(cristales.scale, { x: 1.15, y: 1.15, z: 1.15, duration: .4, ease: 'back.out(3)' }, '<')
+    .call(() => chisporroteo(new THREE.Vector3(baul.position.x, baul.position.y + 1.1, 0), 40, 3, 1.2), null, '<')
+    .call(() => { carta.visible = true; carta.position.set(baul.position.x, baul.position.y + 1, .4); })
+    .to(carta.scale, { x: 1, y: 1, z: 1, duration: .5, ease: 'back.out(2)' })
+    .to(carta.position, { y: '+=' + 2.6, duration: .8, ease: 'power3.out' }, '<')
+    .to(carta.rotation, { y: Math.PI * 2, duration: .8, ease: 'power2.out' }, '<')
+    .to(carta.position, { y: '+=0.12', duration: .5, yoyo: true, repeat: 1, ease: 'sine.inOut' })
+    .to(carta.rotation, { y: Math.PI * 3, duration: .55, ease: 'back.out(1.6)' })
+    .call(() => chisporroteo(carta.position.clone(), 20, 1.6, .8), null, '<.3')
+    .to(carta.position, { y: '+=0.1', duration: .9, yoyo: true, repeat: 3, ease: 'sine.inOut' })
+    .to([cartel, nombreEl], { opacity: 0, duration: .4 })
+    .to(cartel, { scale: .6, duration: .4 }, '<')
+    .to(carta.scale, { x: .01, y: .01, z: .01, duration: .45, ease: 'back.in(2)' }, '<')
+    .to(carta.position, { y: () => baul.position.y + 1, duration: .45, ease: 'power2.in' }, '<')
+    .to(brillo.material, { opacity: 0, duration: .4 }, '<')
+    .to(rayos.children.map(r => r.material), { opacity: 0, duration: .4 }, '<')
+    .to(piv.rotation, { x: 0, duration: .35, ease: 'bounce.out' })
+    .to(baul.scale, { x: .01, y: .01, z: .01, duration: .5, ease: 'back.in(2)' }, '+=.3')
+    .to(sombra.material, { opacity: 0, duration: .4 }, '<')
+    .call(() => { baul.visible = false; ovni.visible = false; carta.visible = false; sombra.visible = false; });
+}
+window.probar = (n = 'vecina_kick', regalada = false) => encolar(n, regalada);
+
+// ---------- Streamer.bot (Kick) ----------
+function conectar() {
+  let ws; try { ws = new WebSocket(SB); } catch (e) { return setTimeout(conectar, 10000); }
+  ws.onopen = () => { estado.textContent = DEBUG ? 'Streamer.bot conectado' : ''; ws.send(JSON.stringify({ request: 'Subscribe', id: 'platillo', events: { Kick: ['Subscription', 'Resubscription', 'GiftSubscription', 'MassGiftSubscription'] } })); };
+  ws.onmessage = (m) => {
+    let d; try { d = JSON.parse(m.data); } catch { return; }
+    const tipo = d?.event?.type, data = d?.data || {}; if (!tipo || d.event.source !== 'Kick') return;
+    const nom = (u) => u?.name || u?.displayName || u?.username || u?.login || '';
+    if (tipo === 'Subscription' || tipo === 'Resubscription') encolar(nom(data.user), false);
+    else { const lista = data.recipients || data.giftedUsers || data.gifted || data.users || (data.recipient ? [data.recipient] : []); (Array.isArray(lista) ? lista : [lista]).forEach(u => encolar(nom(u), true)); }
+  };
+  ws.onclose = () => { estado.textContent = DEBUG ? 'Streamer.bot desconectado, reintento…' : ''; setTimeout(conectar, 10000); };
+}
+conectar();
+
+// ---------- bucle ----------
+const reloj = new THREE.Clock(); let proxParpadeo = 2, proxOreja = 4;
+(function loop() {
+  const t = reloj.getElapsedTime();
+  holoMat.uniforms.t.value = t;
+  luces.forEach((l, k) => l.material.emissiveIntensity = ((k + Math.floor(t * 8)) % 4 === 0) ? 2.4 : .5);
+  ovni.position.y += Math.sin(t * 2.2) * .003; ovni.rotation.y = Math.sin(t * .6) * .35;
+  cabeza.rotation.z = Math.sin(t * 1.8) * .12; cabeza.rotation.y = Math.sin(t * 1.1) * .35 - ovni.rotation.y;
+  if (t > proxParpadeo) { ojos.forEach(o => gsap.fromTo(o.scale, { y: 1 }, { y: .08, duration: .07, yoyo: true, repeat: 1 })); proxParpadeo = t + 2 + Math.random() * 3; }
+  if (t > proxOreja) { const o = orejas[(Math.random() * 2) | 0]; gsap.fromTo(o.rotation, { x: 0 }, { x: -.5, duration: .08, yoyo: true, repeat: 3 }); proxOreja = t + 3 + Math.random() * 4; }
+  rayos.rotation.z = t * .35; cristales.children.forEach((c, k) => c.rotation.y = t * (.6 + k * .1));
+  if (baul.visible && !gsap.isTweening(baul.rotation)) baul.rotation.y = -.45 + Math.sin(t * .8) * .18;
+  if (nombreEl.style.opacity !== '0' && nombreEl.style.opacity !== '') seguirNombre();
+  ren.render(esc, cam); requestAnimationFrame(loop);
+})();
+
+// vista previa en una ventana chica: se achica para que entre entera (en OBS queda 1920x1080)
+function encajar() { const k = Math.min(1, innerWidth / W, innerHeight / H); document.body.style.transform = k < 1 ? `scale(${k})` : ''; if (q.get('fondo')) document.documentElement.style.background = q.get('fondo'); }
+addEventListener('resize', encajar); encajar();
+if (q.get('demo')) setTimeout(() => encolar(q.get('demo'), false), 900);
+</script>
+</body></html>

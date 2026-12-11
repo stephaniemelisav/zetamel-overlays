@@ -1,0 +1,5 @@
+/* Zetamel — estilo de marca compartido por todos los overlays.
+   Cambiar la fuente acá la cambia en todos. Fuente: Zetamel Mano (Gaegu, OFL, con tildes/ñ/¡¿ agregadas). */
+@font-face{font-family:'Zetamel Mano';src:url('./fuentes/zetamel-mano-400.woff2') format('woff2');font-weight:100 500;font-display:block}
+@font-face{font-family:'Zetamel Mano';src:url('./fuentes/zetamel-mano-700.woff2') format('woff2');font-weight:600 900;font-display:block}
+:root{--zm-font:'Zetamel Mano','Segoe UI Symbol','Segoe UI Emoji',sans-serif}

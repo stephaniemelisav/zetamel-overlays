@@ -1,0 +1,145 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Botonera casa · Kick + TikTok</title>
+<link rel="stylesheet" href="./marca.css">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0b0a10;color:#fff;font-family:var(--zm-font),system-ui,sans-serif}
+#tabs{display:flex;gap:10px;padding:12px 14px;background:#14111c;border-bottom:3px solid #2a2436;position:sticky;top:0;z-index:5}
+#tabs button{flex:1;font:inherit;font-size:28px;padding:14px 10px;border-radius:16px;border:3px solid #3a3348;background:#1d1928;color:#cfc8de;cursor:pointer}
+#tabs button.act{color:#fff;border-color:var(--c);background:color-mix(in srgb,var(--c) 22%,#1d1928);box-shadow:0 0 18px color-mix(in srgb,var(--c) 45%,transparent)}
+.pane{display:none;height:calc(100% - 86px)}.pane.act{display:block}
+iframe{width:100%;height:100%;border:0;background:#0b0a10}
+#dos{overflow:auto;padding:16px 18px 40px}
+h2{font-size:30px;margin:18px 0 10px;color:#ffc27a}h2 small{font-size:20px;color:#a9a2b8;font-weight:normal}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.grid button{font:inherit;font-size:26px;padding:18px 10px;border-radius:16px;border:3px solid var(--c,#555);background:#17141f;color:#fff;cursor:pointer;min-height:84px}
+.grid button:active{transform:scale(.97)}.grid button.act{background:color-mix(in srgb,var(--c) 35%,#17141f);box-shadow:0 0 16px var(--c)}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 6px}.chip{font-size:22px;padding:8px 14px;border-radius:999px;background:#221d2c;border:2px solid #3a3348}
+.chip.ok{border-color:#3ddc84;color:#b6ffd0}.chip.no{border-color:#ff4f6d;color:#ffc0cb}.chip.on{border-color:#22e5ff;color:#c8f7ff}
+.nota{font-size:21px;color:#b9b2c8;line-height:1.4;background:#14111c;border-left:5px solid #53fc18;padding:10px 14px;border-radius:10px;margin-top:10px}
+#ok{position:fixed;right:18px;bottom:18px;background:#53fc18;color:#000;font-size:26px;padding:10px 18px;border-radius:14px;opacity:0;transition:opacity .3s;z-index:9}
+#sub2{display:flex;gap:10px;margin:10px 18px 0}#sub2 button{font:inherit;font-size:22px;padding:8px 16px;border-radius:12px;border:2px solid #3a3348;background:#1d1928;color:#cfc8de;cursor:pointer}#sub2 button.act{border-color:#ff4fa3;color:#fff}
+#tt{height:calc(100% - 86px)}#tt iframe{height:calc(100% - 52px)}
+</style></head><body>
+<div id="tabs">
+  <button data-p="dos" class="act" style="--c:#ffc27a">🏠 Las dos</button>
+  <button data-p="kk" style="--c:#53fc18">🟢 Kick</button>
+  <button data-p="tt" style="--c:#ff4fa3">📱 TikTok</button>
+</div>
+
+<div id="dos" class="pane act">
+  <div class="chips"><span id="cSv" class="chip">servidor…</span><span id="cTt" class="chip">overlay TikTok…</span><span id="cSb" class="chip">Streamer.bot…</span><span id="cCl" class="chip">clima…</span></div>
+  <h2>🌦 Clima <small>· cambia en Kick (ventana del cuarto) y en TikTok (fachada)</small></h2>
+  <div class="grid" id="climas">
+    <button data-cl="noche" style="--c:#22e5ff">🌙 noche</button>
+    <button data-cl="lluvia" style="--c:#7fb8ff">🌧 lluvia</button>
+    <button data-cl="tormenta" style="--c:#b8a2ff">⛈ tormenta</button>
+    <button data-cl="niebla" style="--c:#c8d0e0">🌫 niebla</button>
+    <button data-cl="tetrico" style="--c:#ff4f6d">🩸 tétrico</button>
+    <button data-cl="atardecer" style="--c:#ffb07a">🌇 atardecer</button>
+    <button data-cl="nieve" style="--c:#ffffff">❄ nieve</button>
+  </div>
+  <h2>🪩 Luces <small>· adentro en Kick, y desde afuera se ven por las ventanas</small></h2>
+  <div class="grid">
+    <button data-bo="1" style="--c:#ff2fd0">🪩 modo boliche</button>
+    <button data-bo="0" style="--c:#9aa0a6">💡 luces normales</button>
+  </div>
+  <h2>🔊 Sonido de efectos <small>· mismo volumen en Kick y TikTok (alien, trueno, lluvia, toc toc) · arranca en silencio</small></h2>
+  <div style="display:flex;align-items:center;gap:16px;font-size:26px"><input id="vol" type="range" min="0" max="100" step="5" style="flex:1;height:40px;accent-color:#53fc18"><b id="volN" style="min-width:90px">60 %</b></div>
+  <div class="grid" style="margin-top:10px"><button data-v="0" style="--c:#9aa0a6">🔇 silencio</button><button data-v="30" style="--c:#7fb8ff">🔉 bajito</button><button data-v="60" style="--c:#53fc18">🔊 normal</button></div>
+  <h2>🌙 Cartel "El after es en la casa verde" <small>· en TikTok · sin nombrar otra app (más seguro para TikTok)</small></h2>
+  <div class="grid">
+    <button data-ac="20" style="--c:#53fc18">🌙 mostrar 20 s</button>
+    <button data-ac="fijo" style="--c:#53fc18">📌 dejarlo fijo</button>
+    <button data-ac="0" style="--c:#9aa0a6">✖ sacarlo</button>
+  </div>
+  <h2>📣 Cartel "¡Vení a mi KICK!" <small>· en TikTok, grande en el medio</small></h2>
+  <div class="grid">
+    <button data-kc="15" style="--c:#53fc18">📣 mostrar 15 s</button>
+    <button data-kc="fijo" style="--c:#53fc18">📌 dejarlo fijo</button>
+    <button data-kc="0" style="--c:#9aa0a6">✖ sacarlo</button>
+  </div>
+  <h2>🐶 Copito <small>· hoy: invitar a todos a la casa de Kick</small></h2>
+  <div class="grid">
+    <button data-co="afuera" style="--c:#ff4fa3">🏡 afuera<br><small>en TikTok</small></button>
+    <button data-co="adentro" style="--c:#53fc18">🏠 adentro<br><small>en Kick</small></button>
+    <button data-co="mision" style="--c:#ffd23a">🔁 misión<br><small>entra, sale e invita solo</small></button>
+  </div>
+  <h2>🛸 Sonido de suscripción <small>· el platillo, en Kick y TikTok a la vez · Copito se calla mientras suena</small></h2>
+  <div style="display:flex;align-items:center;gap:16px;font-size:26px"><input id="volS" type="range" min="0" max="100" step="5" value="50" style="flex:1;height:40px;accent-color:#53fc18"><b id="volSN" style="min-width:90px">50 %</b></div>
+  <div class="grid" style="margin-top:10px"><button id="pSubAmbas" style="--c:#53fc18">🛸 probar sub en las dos<br><small>platillo en Kick + luz y platillo en TikTok</small></button></div>
+  <h2>🐶 Ladridos de Copito <small>· solo TikTok · arranca en silencio</small></h2>
+  <div style="display:flex;align-items:center;gap:16px;font-size:26px"><input id="volC" type="range" min="0" max="100" step="5" value="0" style="flex:1;height:40px;accent-color:#ff4fa3"><b id="volCN" style="min-width:90px">0 %</b></div>
+  <h2>🛸 Llamar visitas a la casita <small>· en Kick, Joltik las trae en el platillo · subs y seguidores de hoy</small></h2>
+  <div style="display:flex;gap:10px;margin-bottom:10px"><input id="visN" placeholder="nombre (sin @)" style="flex:1;font:inherit;font-size:26px;padding:12px 16px;border-radius:14px;border:3px solid #3a3348;background:#14111c;color:#fff"><button id="visAdd" style="font:inherit;font-size:24px;padding:10px 18px;border-radius:14px;border:3px solid #53fc18;background:#17141f;color:#fff;cursor:pointer">➕ agregar</button><button id="visYa" style="font:inherit;font-size:24px;padding:10px 18px;border-radius:14px;border:3px solid #53fc18;background:#17141f;color:#fff;cursor:pointer">🛸 llamar ya</button></div>
+  <div id="visL" class="grid"></div>
+  <div class="grid" style="margin-top:10px"><button id="visTodos" style="--c:#53fc18">🛸 bajar a todos<br><small>en orden de llegada, uno cada 45 s</small></button><button id="visStop" style="--c:#9aa0a6">⏹ parar la fila</button><button id="visBorrar" style="--c:#ff4f6d">🗑 limpiar lista de hoy</button></div>
+  <div class="nota" id="visEst">Las subs y los seguidores de Kick se anotan solos mientras esta botonera está abierta. Los de antes, agregalos con el nombre.</div>
+  <h2>🧪 Probar <small>· lo que ve TikTok cuando pasa algo en Kick</small></h2>
+  <div class="grid">
+    <button id="pSub" style="--c:#53fc18">🛸 sub de Kick<br><small>luz verde + platillo</small></button>
+    <button id="pSeg" style="--c:#53fc18">🚪 seguidor de Kick<br><small>toca la puerta</small></button>
+    <button id="pSegT" style="--c:#ff2d74">🚪 seguidor de TikTok<br><small>toca la puerta</small></button>
+    <button id="pSubK" style="--c:#7dffb0">🛸 sub de prueba<br><small>en la casita de Kick</small></button>
+  </div>
+  <div class="nota">Las subs y los seguidores reales de Kick llegan solos por Streamer.bot (tiene que estar abierto con el WebSocket en el puerto 8080). Los botones de prueba no suman a la meta. Cada persona toca la puerta una sola vez (las pruebas se repiten). Sonido propio para las subs: <b>sonidos\\alien-sub.mp3</b>.<br>Usá un solo overlay de TikTok a la vez (afuera <b>o</b> adentro).</div>
+</div>
+
+<div id="kk" class="pane"><iframe data-src="./kick/panel-zetamel.html"></iframe></div>
+<div id="tt" class="pane">
+  <div id="sub2"><button data-f="./afuera/botonera-afuera.html" class="act">🏡 afuera (fachada)</button><button data-f="./copito-panel.html">🛋 adentro (panel completo)</button></div>
+  <iframe data-src="./afuera/botonera-afuera.html"></iframe>
+</div>
+<div id="ok">✔ enviado</div>
+<script>
+const $=id=>document.getElementById(id), ok=()=>{ $('ok').style.opacity=1; setTimeout(()=>$('ok').style.opacity=0,900); };
+// solapas (los paneles se cargan recién al abrirlos)
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{ document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('act',x===b)); document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('act',p.id===b.dataset.p)); const f=$(b.dataset.p).querySelector('iframe'); if(f&&!f.src) f.src=f.dataset.src; });
+document.querySelectorAll('#sub2 button').forEach(b=>b.onclick=()=>{ document.querySelectorAll('#sub2 button').forEach(x=>x.classList.toggle('act',x===b)); $('tt').querySelector('iframe').src=b.dataset.f; });
+// estado compartido
+let CASA={};
+const cmd=(c,a)=>fetch('/cmd/send',{method:'POST',body:JSON.stringify(a===undefined?{c}:{c,a})});
+async function casaSet(p){ try{ const cur=await fetch('/casa/estado',{cache:'no-store'}).then(r=>r.ok?r.json():null); if(!cur) throw 0; CASA=Object.assign({},cur,p,{t:Date.now()}); await fetch('/casa/estado',{method:'POST',body:JSON.stringify(CASA)}); ok(); pinta(); }
+  catch(e){ // servidor viejo (sin /casa): al menos la fachada de TikTok cambia
+    if(p.clima) cmd('afuera',p.clima); if(p.boliche!=null) cmd('boliche',p.boliche?'1':'0'); chip('cSv','servidor viejo: reiniciá el .bat','no'); } }
+document.querySelectorAll('[data-cl]').forEach(b=>b.onclick=()=>casaSet({clima:b.dataset.cl}));
+const vol=$('vol'); let volT=0; vol.oninput=()=>{ $('volN').textContent=vol.value+' %'; clearTimeout(volT); volT=setTimeout(()=>casaSet({vol:+vol.value/100}),300); };
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{ vol.value=b.dataset.v; $('volN').textContent=b.dataset.v+' %'; casaSet({vol:+b.dataset.v/100}); });
+const volS=$('volS'); let vsT=0; volS.oninput=()=>{ $('volSN').textContent=volS.value+' %'; clearTimeout(vsT); vsT=setTimeout(()=>casaSet({subVol:+volS.value/100}),300); };
+$('pSubAmbas').onclick=()=>{ cmd('kickSub','prueba'); if(sbOk) SB.send(JSON.stringify({request:'DoAction',id:'botonera',action:{name:'casa puente'},args:{payload:JSON.stringify({casa:'sub',nombre:'prueba'})}})); else chip('cSb','Streamer.bot ❌ (Kick no lo recibe)','no'); ok(); };
+document.querySelectorAll('[data-ac]').forEach(b=>b.onclick=()=>{ cmd('afterCartel',b.dataset.ac); ok(); });
+document.querySelectorAll('[data-kc]').forEach(b=>b.onclick=()=>{ cmd('kickCartel',b.dataset.kc); ok(); });
+document.querySelectorAll('[data-co]').forEach(b=>b.onclick=()=>casaSet({copito:b.dataset.co}));
+const volC=$('volC'); let vcT=0; volC.oninput=()=>{ $('volCN').textContent=volC.value+' %'; clearTimeout(vcT); vcT=setTimeout(()=>casaSet({copiVol:+volC.value/100}),300); };
+document.querySelectorAll('[data-bo]').forEach(b=>b.onclick=()=>casaSet({boliche:+b.dataset.bo}));
+$('pSub').onclick=()=>{ cmd('kickSub','prueba'); ok(); };
+$('pSegT').onclick=()=>{ cmd('tiktokSeguir','prueba_'+Math.floor(Math.random()*90+10)); ok(); };
+$('pSeg').onclick=()=>{ cmd('kickSeguir','prueba_'+Math.floor(Math.random()*90+10)); ok(); };
+// sub de prueba en la casita de Kick: mismo camino que su panel (Streamer.bot, acción "casa puente")
+let SB=null, sbOk=false; (function con(){ try{ SB=new WebSocket('ws://127.0.0.1:8080/'); SB.onopen=()=>{ sbOk=true; pinta(); SB.send(JSON.stringify({request:'Subscribe',id:'bot-subs',events:{Kick:['Subscription','Resubscription','GiftSubscription','MassGiftSubscription']}})); SB.send(JSON.stringify({request:'Subscribe',id:'bot-fol',events:{Kick:['Follow']}})); };
+  SB.onmessage=ev=>{ let m; try{ m=JSON.parse(ev.data); }catch(e){ return; } const e=m.event; if(!e||e.source!=='Kick'||!window.visAgrega) return; const d=m.data||{}, nm=u=>u&&(u.name||u.login||u.userName||u.username);
+    if(e.type==='Follow') visAgrega(nm(d.user||d),'seguidor'); else if(e.type==='GiftSubscription') visAgrega(nm(d.recipient),'sub'); else if(e.type==='MassGiftSubscription') (d.recipients||[]).forEach(r=>visAgrega(nm(r),'sub')); else visAgrega(nm(d.user),'sub'); }; SB.onclose=()=>{ sbOk=false; pinta(); setTimeout(con,8000); }; SB.onerror=()=>{}; }catch(e){} })();
+$('pSubK').onclick=()=>{ if(!sbOk){ chip('cSb','Streamer.bot ❌ (abrilo para probar en Kick)','no'); return; } SB.send(JSON.stringify({request:'DoAction',id:'botonera',action:{name:'casa puente'},args:{payload:JSON.stringify({casa:'sub',nombre:'prueba'})}})); ok(); };
+const chip=(id,t,c)=>{ const e=$(id); e.textContent=t; e.className='chip '+(c||''); };
+function pinta(){ if(document.activeElement!==$('volS')){ const v=Math.round((CASA.subVol==null?.5:+CASA.subVol)*100); $('volS').value=v; $('volSN').textContent=v+' %'; } if(document.activeElement!==$('volC')){ const v=Math.round((CASA.copiVol==null?0:+CASA.copiVol)*100); $('volC').value=v; $('volCN').textContent=v+' %'; } document.querySelectorAll('[data-co]').forEach(b=>b.classList.toggle('act',b.dataset.co===(CASA.copito||'afuera'))); if(document.activeElement!==$('vol')){ const v=Math.round((CASA.vol==null?0:+CASA.vol)*100); $('vol').value=v; $('volN').textContent=v+' %'; } document.querySelectorAll('[data-cl]').forEach(b=>b.classList.toggle('act',b.dataset.cl===(CASA.clima||'noche'))); document.querySelectorAll('[data-bo]').forEach(b=>b.classList.toggle('act',+b.dataset.bo===(CASA.boliche?1:0)));
+  chip('cCl','clima: '+(CASA.clima||'noche')+(CASA.boliche?' · 🪩 boliche':''),'on'); chip('cSb',sbOk?'Streamer.bot ✅':'Streamer.bot ❌ (Kick sin eventos)',sbOk?'ok':'no'); }
+async function est(){
+  try{ const c=await fetch('/casa/estado',{cache:'no-store'}); if(!c.ok) throw 0; CASA=await c.json(); chip('cSv','servidor ✅','ok'); }catch(e){ chip('cSv',(e===0?'servidor viejo: reiniciá el .bat':'servidor ❌ (abrí Iniciar overlays)'),'no'); }
+  try{ const e=await fetch('/cmd/estado',{cache:'no-store'}).then(r=>r.json()); const vivo=e.t&&Date.now()-e.t<20000; chip('cTt',vivo?('overlay TikTok ✅ '+(e.afueraClima?'(afuera)':'(adentro)')):'overlay TikTok ❌',vivo?'ok':'no'); }catch(e){ chip('cTt','overlay TikTok ❌','no'); }
+  pinta(); }
+est(); setInterval(est,3000);
+
+// ===== visitas: lista de hoy (subs y seguidores de Kick) para llamarlos a la casita =====
+const hoyK=()=>{ const d=new Date(); return 'zetamel-visitas-'+d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); };
+let VIS=[]; try{ VIS=JSON.parse(localStorage.getItem(hoyK())||'[]'); }catch(e){ VIS=[]; }
+const visSave=()=>{ try{ localStorage.setItem(hoyK(),JSON.stringify(VIS)); }catch(e){} visPinta(); };
+window.visAgrega=visAgrega; function visAgrega(n,tipo){ n=String(n||'').trim().replace(/^@/,''); if(!n) return; if(VIS.some(v=>v.n.toLowerCase()===n.toLowerCase())) return; VIS.push({n,tipo:tipo||'a mano',ts:Date.now(),veces:0}); visSave(); }
+function llamar(n){ if(!sbOk){ chip('cSb','Streamer.bot ❌ (no puedo llamar visitas)','no'); return false; } SB.send(JSON.stringify({request:'DoAction',id:'visita',action:{name:'casa puente'},args:{payload:JSON.stringify({casa:'sub',nombre:n,visita:1})}})); const v=VIS.find(x=>x.n===n); if(v){ v.veces++; visSave(); } ok(); return true; }
+function visPinta(){ const L=$('visL'); L.innerHTML=''; VIS.forEach((v,i)=>{ const b=document.createElement('button'); b.style.setProperty('--c',v.tipo==='sub'?'#53fc18':v.tipo==='seguidor'?'#22e5ff':'#ffd23a'); b.innerHTML=(i+1)+'. @'+v.n+'<br><small>'+(v.tipo==='sub'?'🛸 sub':v.tipo==='seguidor'?'🚪 seguidor':'✍ a mano')+(v.veces?' · vino '+v.veces+'x':'')+'</small>'; b.onclick=()=>llamar(v.n); L.appendChild(b); }); if(!VIS.length) L.innerHTML='<div class="nota" style="grid-column:1/-1">Todavía no hay nadie en la lista de hoy.</div>'; }
+$('visAdd').onclick=()=>{ visAgrega($('visN').value,'a mano'); $('visN').value=''; };
+$('visYa').onclick=()=>{ const n=$('visN').value.trim().replace(/^@/,''); if(!n) return; visAgrega(n,'a mano'); llamar(n); $('visN').value=''; };
+$('visN').onkeydown=e=>{ if(e.key==='Enter') $('visAdd').onclick(); };
+let filaT=null, filaI=0; function filaSig(){ if(filaI>=VIS.length){ filaT=null; $('visEst').textContent='✅ ya bajaron todos los de la lista.'; return; } const v=VIS[filaI++]; if(llamar(v.n)) $('visEst').textContent='🛸 bajando a @'+v.n+' ('+filaI+' de '+VIS.length+') · el próximo en 45 s'; filaT=setTimeout(filaSig,45000); }
+$('visTodos').onclick=()=>{ if(!VIS.length) return; clearTimeout(filaT); filaI=0; filaSig(); };
+$('visStop').onclick=()=>{ clearTimeout(filaT); filaT=null; $('visEst').textContent='⏹ fila parada.'; };
+$('visBorrar').onclick=()=>{ if(!VIS.length) return; VIS=[]; visSave(); };
+visPinta();
+</script></body></html>

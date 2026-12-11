@@ -1,0 +1,8 @@
+# datos de viewers y archivos generados en vivo: no se suben
+datos/
+pared/
+sonidos/
+*.json
+# versiones pesadas de la casita (imágenes embebidas)
+casita-kick-v*.html
+casita-botonera.html
